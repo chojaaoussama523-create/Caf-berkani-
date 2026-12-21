@@ -1,0 +1,37 @@
+name: Prepare Mable import
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'cafe-berkani-parts.zip.001'
+      - 'cafe-berkani-parts.zip.002'
+      - 'cafe-berkani-parts.zip.003'
+      - '.github/workflows/prepare-mable-import.yml'
+permissions:
+  contents: write
+jobs:
+  assemble:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Reassemble and verify original archive
+        run: |
+          cat cafe-berkani-parts.zip.001 cafe-berkani-parts.zip.002 cafe-berkani-parts.zip.003 > /tmp/remix.zip
+          unzip -tq /tmp/remix.zip
+          mkdir -p /tmp/mable-site
+          unzip -q /tmp/remix.zip -d /tmp/mable-site
+          test -f /tmp/mable-site/index.html
+          echo "Archive verified; index.html found."
+      - name: Add extracted game files without replacing repository instructions
+        run: |
+          rsync -a --exclude='.git' --exclude='.github' --exclude='README.md' /tmp/mable-site/ ./
+          git add -A
+          if git diff --cached --quiet; then
+            echo "No extracted files to commit."
+          else
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Prepare extracted CAFÉ HAY BERKANI files for Mable import"
+            git push
+          fi
